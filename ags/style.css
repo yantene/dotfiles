@@ -279,6 +279,28 @@ window.Bar {
   color: var(--st-down);
 }
 
+/* 経験則: 名前は太字、説明は中太で、太さの差で上下を分ける */
+.law {
+  padding: 0 var(--sp-s);
+}
+
+.law-name {
+  color: var(--r-island-text);
+  font-weight: bold;
+}
+
+/* 和文の 12px は線が細い。流すと字が端数の位置に来てさらに薄れるので、
+   色は島の文字色のまま、字を一段太くする */
+.law-short {
+  color: var(--r-island-text);
+  font-weight: 500;
+}
+
+.law-scroller,
+.law-scroller > viewport {
+  background: transparent;
+}
+
 /* 時計だけ選択色で塗って目印にする。日付は小さく、時刻は大きく */
 .island-time {
   background-color: var(--r-focus);

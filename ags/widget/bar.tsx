@@ -8,11 +8,13 @@ import { execAsync, subprocess, type Process } from "ags/process"
 import GLib from "gi://GLib"
 import Gio from "gi://Gio"
 import GObject from "gi://GObject"
+import Pango from "gi://Pango"
 import AstalHyprland from "gi://AstalHyprland"
 import AstalBattery from "gi://AstalBattery"
 import AstalTray from "gi://AstalTray"
 import AstalWp from "gi://AstalWp"
 import tokens from "../../archflat/gen/tokens.json"
+import laws from "../data/laws.json"
 
 type RGB = [number, number, number]
 
@@ -1726,14 +1728,168 @@ function Market() {
   )
 }
 
+/**
+ * ソフトウェア開発の経験則を 1 つずつ出す。上の段に名前、下の段に端的な説明。
+ * 島はバーの空きいっぱいに広がるので、出せる幅はモニタと右の島々の幅で変わる。
+ *
+ * どの法則を出すかと切り替えの時刻は全モニタで 1 つだけ持ち、すべてのバーで揃える。
+ * 説明が幅に収まらないバーは、頭で止めてから末尾まで流し、末尾でも止めてから次へ進む。
+ * 流す時間は、はみ出しの一番大きいバーが LAW_SPEED で流し切る長さにして、
+ * 他のバーはその時間で流し切れる速さに落とす。どのバーにも収まるなら一定時間出して次へ進む。
+ * 順番は 1 周ごとにシャッフルし、どのバーのクリックでも次へ送る。
+ * 流している間だけフレームごとに動かし、止めている間は描画を起こさない。
+ */
+const LAW_HOLD_MS = 2500 // 頭と末尾で止める時間
+const LAW_SHOW_MS = 15000 // 説明が収まるときに出しておく時間
+const LAW_SPEED = 40 // はみ出しの一番大きいバーで流す速さ (px/秒)
+
+type LawEntry = (typeof laws)[number]
+
+/** 法則を出しているバー 1 つ分の操作 */
+interface LawView {
+  /** 流すのを止めて頭に戻す */
+  reset(): void
+  /** 説明が幅からはみ出している量 (px) */
+  overflow(): number
+  /** ms ミリ秒かけて末尾まで流す */
+  scroll(ms: number): void
+}
+
+function shuffled<T>(items: T[]): T[] {
+  const a = [...items]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
+
+let lawQueue: LawEntry[] = []
+function takeLaw(): LawEntry {
+  if (lawQueue.length === 0) lawQueue = shuffled(laws)
+  return lawQueue.shift()!
+}
+
+const [currentLaw, setCurrentLaw] = createState(takeLaw())
+const lawViews = new Set<LawView>()
+let lawTimer = 0
+let lawStarted = false
+
+function showLaw(law: LawEntry) {
+  clearTimeout(lawTimer)
+  setCurrentLaw(law)
+  for (const v of lawViews) v.reset()
+  // 新しい文字列の幅が測られてから、流すかどうかを決める
+  lawTimer = setTimeout(() => {
+    const most = Math.max(0, ...[...lawViews].map((v) => v.overflow()))
+    if (most <= 0) {
+      lawTimer = setTimeout(nextLaw, LAW_SHOW_MS - LAW_HOLD_MS)
+      return
+    }
+    const ms = (most / LAW_SPEED) * 1000
+    for (const v of lawViews) v.scroll(ms)
+    lawTimer = setTimeout(nextLaw, ms + LAW_HOLD_MS)
+  }, LAW_HOLD_MS)
+}
+
+function nextLaw() {
+  showLaw(takeLaw())
+}
+
+function Law() {
+  let scroller: Gtk.ScrolledWindow | null = null
+  let tick = 0
+
+  const stopTick = () => {
+    if (tick && scroller) scroller.remove_tick_callback(tick)
+    tick = 0
+  }
+
+  const view: LawView = {
+    reset() {
+      stopTick()
+      scroller?.get_hadjustment().set_value(0)
+    },
+    overflow() {
+      if (!scroller) return 0
+      const adj = scroller.get_hadjustment()
+      return adj.get_upper() - adj.get_page_size()
+    },
+    scroll(ms) {
+      const end = view.overflow()
+      if (!scroller || end <= 0) return
+      const adj = scroller.get_hadjustment()
+      let begin = 0
+      tick = scroller.add_tick_callback((_, clock) => {
+        const now = clock.get_frame_time()
+        if (!begin) begin = now
+        const t = Math.min(1, (now - begin) / 1000 / ms)
+        // 字を端数の位置に置くとにじんで薄れるので、送りは整数 px に丸める
+        adj.set_value(Math.round(end * t))
+        if (t < 1) return GLib.SOURCE_CONTINUE
+        tick = 0
+        return GLib.SOURCE_REMOVE
+      })
+    },
+  }
+
+  lawViews.add(view)
+  onCleanup(() => {
+    stopTick()
+    lawViews.delete(view)
+  })
+
+  const click = new Gtk.GestureClick()
+  click.connect("released", () => nextLaw())
+
+  return (
+    <box
+      class="law"
+      orientation={Gtk.Orientation.VERTICAL}
+      valign={Gtk.Align.CENTER}
+      hexpand
+      hasTooltip
+      tooltipText={currentLaw((l) => `${l.category}\n${l.name}\n${l.short}`)}
+      $={(self: Gtk.Box) => self.add_controller(click)}
+    >
+      <box class="mod-row">
+        <label
+          class="law-name"
+          label={currentLaw((l) => l.name)}
+          halign={Gtk.Align.START}
+          ellipsize={Pango.EllipsizeMode.END}
+        />
+      </box>
+      <box class="mod-row">
+        <Gtk.ScrolledWindow
+          class="law-scroller"
+          hscrollbarPolicy={Gtk.PolicyType.EXTERNAL}
+          vscrollbarPolicy={Gtk.PolicyType.NEVER}
+          hexpand
+          $={(self: Gtk.ScrolledWindow) => {
+            scroller = self
+            // 最初のバーができたときに巡回を始める。後から増えたモニタは次の法則から揃う
+            if (!lawStarted) {
+              lawStarted = true
+              showLaw(currentLaw.get())
+            }
+          }}
+        >
+          <label class="law-short" label={currentLaw((l) => l.short)} halign={Gtk.Align.START} />
+        </Gtk.ScrolledWindow>
+      </box>
+    </box>
+  )
+}
+
 function Clock({ onToggle }: { onToggle: (x: number) => void }) {
   const tick = createAlignedClock("%s")
 
   return (
     <HudButton cls="clock" onToggle={onToggle}>
       <box orientation={Gtk.Orientation.VERTICAL} valign={Gtk.Align.CENTER}>
-        {/* hexpand を付けるとラベルから島、さらに centerbox の end へと伝播して
-            バーの余り幅を全部この島が吸ってしまう。halign だけで 2 行の右端は揃う */}
+        {/* hexpand を付けるとラベルから島、さらに右の島々の箱へと伝播して、
+            経験則の島が取るはずの余り幅をこの島が奪ってしまう。halign だけで 2 行の右端は揃う */}
         <box class="mod-row clock-row-date">
           <label
             class="clock-date"
@@ -1929,15 +2085,20 @@ export default function Bar(gdkmonitor: Gdk.Monitor) {
       anchor={TOP | LEFT | RIGHT}
       application={app}
     >
-      <centerbox class="bar-body">
-        <box $type="start" spacing={6}>
+      {/* 左の島々と右の島々の間の空きを、経験則の島が埋める */}
+      <box class="bar-body" spacing={6}>
+        <box spacing={6}>
           <Logo />
           <box class="island workspaces-island" valign={Gtk.Align.CENTER}>
             <Workspaces connector={gdkmonitor.connector} />
           </box>
         </box>
 
-        <box $type="end" spacing={6}>
+        <box class="island island-law" valign={Gtk.Align.CENTER} hexpand>
+          <Law />
+        </box>
+
+        <box spacing={6}>
           <box
             class="island island-system"
             orientation={Gtk.Orientation.VERTICAL}
@@ -1982,7 +2143,7 @@ export default function Bar(gdkmonitor: Gdk.Monitor) {
             <IdleInhibitor />
           </box>
         </box>
-      </centerbox>
+      </box>
     </window>
     </>
   )
