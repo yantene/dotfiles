@@ -1,0 +1,98 @@
+/* ═══════════════════════════════════════════════════════════════
+   wofi: archflat (Arch Linux 配色のフラット)
+
+   これは手で書く元のファイル。wofi が読む style.css は archflat/build が
+   gtk3.css の @define-color をこの前に連結して書き出す。wofi は CSS を
+   文字列で読み込み @import の相対パスが起動したディレクトリ基準になるため、
+   読み込みに頼らず 1 枚にまとめる。編集したら archflat/build を実行する。
+
+   色は ~/.config/archflat/tokens.toml のトークンを、@define-color の
+   名前 (@r_* @st_*) で参照する。ここに 16 進の色を直接書かない。
+   wofi は GTK3 ベースで CSS 変数が使えないため、寸法はここに書く。
+   値は tokens.toml の [density.window] [space] に合わせる。
+
+   - 柄・グラデーション・影は使わず、面は単色で塗る
+   - 差し色は Arch の青 (@r_focus) の 1 色。選択中の項目と入力欄の輪郭だけを塗る
+   ═══════════════════════════════════════════════════════════════ */
+
+* {
+  font-family: "JetBrainsMono Nerd Font", "Noto Sans CJK JP", "Symbols Nerd Font", monospace;
+  font-size: 13px;
+}
+
+window {
+  margin: 0px;
+  border: 1px solid @r_window_line;
+  border-radius: 6px;
+  background-color: @r_window;
+  color: @r_window_text;
+}
+
+#outer-box {
+  margin: 12px;
+  border: none;
+  background: transparent;
+}
+
+#input {
+  margin: 0px 0px 8px 0px;
+  padding: 8px 12px;
+  border: 1px solid @r_window_line;
+  border-radius: 4px;
+  color: @r_window_text;
+  background-color: @r_bar;
+  caret-color: @r_focus;
+  box-shadow: none;
+}
+
+#input:focus {
+  border: 1px solid @r_focus;
+}
+
+#inner-box {
+  margin: 0px;
+  border: none;
+  background: transparent;
+}
+
+#scroll {
+  margin: 0px;
+  border: none;
+}
+
+#text {
+  margin: 0px 8px;
+  border: none;
+  color: @r_window_text;
+}
+
+#entry {
+  padding: 6px 4px;
+  border-radius: 4px;
+}
+
+#entry:selected {
+  background-color: @r_focus;
+  outline: none;
+}
+
+#entry:selected #text {
+  color: @r_on_focus;
+  background-color: transparent;
+}
+
+/* GTK3 既定のテキスト選択ハイライトを消す */
+#text:selected,
+#entry #text selection,
+label selection {
+  background-color: transparent;
+  color: @r_on_focus;
+}
+
+#unselected {
+  color: @r_window_text;
+}
+
+#selected {
+  color: @r_on_focus;
+}
