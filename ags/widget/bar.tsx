@@ -7,10 +7,23 @@ import { readFile } from "ags/file"
 import { execAsync, subprocess, type Process } from "ags/process"
 import GLib from "gi://GLib"
 import Gio from "gi://Gio"
+import GObject from "gi://GObject"
 import AstalHyprland from "gi://AstalHyprland"
 import AstalBattery from "gi://AstalBattery"
 import AstalTray from "gi://AstalTray"
 import AstalWp from "gi://AstalWp"
+import tokens from "../../archflat/gen/tokens.json"
+
+type RGB = [number, number, number]
+
+/** "#rrggbb" を cairo 用の 0..1 の組にする */
+function rgb(hex: string): RGB {
+  const n = parseInt(hex.slice(1), 16)
+  return [(n >> 16) / 255, ((n >> 8) & 0xff) / 255, (n & 0xff) / 255]
+}
+
+// 計器の空きスロット。島の輪郭と同じ色で、地より一段明るくする
+const SLOT = rgb(tokens.role.island_line)
 
 // waybar の ext/workspaces の format-icons 相当
 const WORKSPACE_ICONS: Record<number, string> = {
@@ -52,10 +65,82 @@ function focusWorkspace(id: number) {
   AstalHyprland.get_default().message(`dispatch hl.dsp.focus({ workspace = "${id}" })`)
 }
 
-function Workspaces() {
+type MonitorGroup = {
+  /** モニタ名 (コネクタ名) */
+  name: string
+  /** このモニタが担当する workspace の id (昇順) */
+  workspaces: number[]
+  /** このモニタに表示中の workspace の id */
+  shown: number
+}
+
+/**
+ * モニタごとの担当 workspace を、モニタの物理配置 (左上から) の順に並べたもの。
+ * 表示中の workspace はモニタ側、担当モニタは workspace 側のオブジェクトにあり、
+ * どちらも抜き差しや workspace の作成・削除で増減するため、増減のたびに
+ * notify::active-workspace と notify::monitor を張り直す。
+ */
+function createMonitorGroups() {
   const hypr = AstalHyprland.get_default()
-  const workspaces = createBinding(hypr, "workspaces")
+  const snapshot = (): MonitorGroup[] =>
+    [...hypr.monitors]
+      .sort((a, b) => a.x - b.x || a.y - b.y)
+      .map((m) => ({
+        name: m.name,
+        workspaces: hypr.workspaces
+          .filter((ws) => ws.monitor?.name === m.name)
+          .map((ws) => ws.id)
+          .sort((a, b) => a - b),
+        shown: m.activeWorkspace?.id ?? -1,
+      }))
+  const [groups, setGroups] = createState(snapshot())
+  const update = () => setGroups(snapshot())
+
+  let handlers: [GObject.Object, number][] = []
+  const unwire = () => {
+    for (const [obj, id] of handlers) obj.disconnect(id)
+    handlers = []
+  }
+  const rewire = () => {
+    unwire()
+    for (const m of hypr.monitors) handlers.push([m, m.connect("notify::active-workspace", update)])
+    for (const ws of hypr.workspaces) handlers.push([ws, ws.connect("notify::monitor", update)])
+    update()
+  }
+  rewire()
+
+  const hyprHandlers = [
+    hypr.connect("monitor-added", rewire),
+    hypr.connect("monitor-removed", rewire),
+    hypr.connect("notify::workspaces", rewire),
+  ]
+  onCleanup(() => {
+    unwire()
+    for (const id of hyprHandlers) hypr.disconnect(id)
+  })
+
+  return groups
+}
+
+/**
+ * workspace を担当モニタごとのグループに分け、モニタの物理配置どおりに並べる。
+ * このバーのモニタのグループには here を付ける。
+ */
+function Workspaces({ connector }: { connector: string | null }) {
+  const hypr = AstalHyprland.get_default()
   const focused = createBinding(hypr, "focusedWorkspace")
+  const groups = createMonitorGroups()
+
+  const groupOf = (name: string) => groups((gs) => gs.find((g) => g.name === name))
+
+  // active: フォーカス中 / shown: そのモニタに表示中
+  const classOf = (name: string, id: number) =>
+    createComputed(() => {
+      const classes = ["workspace"]
+      if (focused()?.id === id) classes.push("active")
+      else if (groups().find((g) => g.name === name)?.shown === id) classes.push("shown")
+      return classes.join(" ")
+    })
 
   const focusRelative = (dir: number) => {
     const list = [...hypr.workspaces].sort((a, b) => a.id - b.id)
@@ -65,15 +150,25 @@ function Workspaces() {
   }
 
   return (
-    <box class="workspaces" $={onVerticalScroll((dy) => focusRelative(dy > 0 ? 1 : -1))}>
-      <For each={workspaces((list) => [...list].sort((a, b) => a.id - b.id))} id={(ws) => ws.id}>
-        {(ws: AstalHyprland.Workspace) => (
-          <button
-            class={focused((f) => (f?.id === ws.id ? "workspace active" : "workspace"))}
-            onClicked={() => focusWorkspace(ws.id)}
+    <box
+      class="workspaces"
+      spacing={6}
+      $={onVerticalScroll((dy) => focusRelative(dy > 0 ? 1 : -1))}
+    >
+      <For each={groups} id={(g) => g.name}>
+        {(g: MonitorGroup) => (
+          <box
+            class={g.name === connector ? "ws-group here" : "ws-group"}
+            tooltipText={g.name}
           >
-            <label label={WORKSPACE_ICONS[ws.id] ?? "+"} />
-          </button>
+            <For each={groupOf(g.name)((cur) => cur?.workspaces ?? [])} id={(id) => id}>
+              {(id: number) => (
+                <button class={classOf(g.name, id)} onClicked={() => focusWorkspace(id)}>
+                  <label label={WORKSPACE_ICONS[id] ?? "+"} />
+                </button>
+              )}
+            </For>
+          </box>
         )}
       </For>
     </box>
@@ -171,7 +266,7 @@ function Sparkline({
   max = 100,
   width = 46,
   height = 13,
-  rgb = [0.3, 0.82, 0.88],
+  color = tokens.series.cpu,
   scale = "peak",
   headroom = 1.25,
 }: {
@@ -179,7 +274,8 @@ function Sparkline({
   max?: number
   width?: number
   height?: number
-  rgb?: [number, number, number]
+  /** "#rrggbb" */
+  color?: string
   /**
    * absolute: 常に 0..max。使用率のように絶対値が意味を持つ系列向け
    * peak    : 0..直近ピーク * headroom。低負荷でも潰れない
@@ -201,7 +297,7 @@ function Sparkline({
           const data = values.get()
           if (data.length < 2) return
 
-          const [r, g, b] = rgb
+          const [r, g, b] = rgb(color)
           // autoScale: 低負荷でも波形が潰れないよう直近の最大値に合わせて伸ばす。
           // 使用率のように絶対値そのものが意味を持つ系列は固定スケールにする。
           const peak = data.reduce((a, v) => Math.max(a, v), 0)
@@ -212,29 +308,22 @@ function Sparkline({
               : scale === "range"
                 ? Math.max(peak, floor + max * 0.01)
                 : Math.min(max, Math.max(peak * headroom, max * 0.15))
-
           const span = Math.max(ceiling - floor, 1e-6)
-          const step = w / (data.length - 1)
-          const y = (v: number) => h - 1 - ((Math.min(Math.max(v, floor), ceiling) - floor) / span) * (h - 2)
 
-          // 下側の塗り
-          cr.moveTo(0, h)
-          data.forEach((v, i) => cr.lineTo(i * step, y(v)))
-          cr.lineTo(w, h)
-          cr.closePath()
-          cr.setSourceRGBA(r, g, b, 0.14)
-          cr.fill()
-
-          // 発光を模した太い下地 -> その上に細い本線
-          data.forEach((v, i) => (i === 0 ? cr.moveTo(0, y(v)) : cr.lineTo(i * step, y(v))))
-          cr.setSourceRGBA(r, g, b, 0.25)
-          cr.setLineWidth(3.5)
-          cr.stroke()
-
-          data.forEach((v, i) => (i === 0 ? cr.moveTo(0, y(v)) : cr.lineTo(i * step, y(v))))
-          cr.setSourceRGBA(r, g, b, 1)
-          cr.setLineWidth(1.2)
-          cr.stroke()
+          // ドット絵の縦棒で描く。座標を整数に揃えてにじませない。
+          // 棒が 3px 以上取れるときだけ 1px の隙間を空ける
+          const n = data.length
+          const left = (i: number) => Math.round((i * w) / n)
+          data.forEach((v, i) => {
+            const x = left(i)
+            const full = left(i + 1) - x
+            const bw = full >= 3 ? full - 1 : full
+            const ratio = (Math.min(Math.max(v, floor), ceiling) - floor) / span
+            const bh = Math.max(1, Math.round(ratio * h))
+            cr.setSourceRGBA(r, g, b, 1)
+            cr.rectangle(x, h - bh, bw, bh)
+            cr.fill()
+          })
         })
 
         onCleanup(values.subscribe(() => self.queue_draw()))
@@ -280,19 +369,14 @@ function CoreBars({ cores }: { cores: Accessor<number[]> }) {
             const x = i * (bw + gap)
             const bh = Math.max(2, (Math.min(v, 100) / 100) * h)
             const hot = v > 80
-            const [r, g, b] = hot ? [1, 0.2, 0.33] : [0.97, 0.96, 0.23]
+            const [r, g, b] = rgb(hot ? tokens.state.critical : tokens.series.cpu)
 
-            // 空きスロット
-            cr.setSourceRGBA(0, 0.94, 1, 0.1)
-            cr.rectangle(x, 0, bw, h)
+            cr.setSourceRGBA(...SLOT, 1)
+            cr.rectangle(Math.round(x), 0, Math.round(bw), h)
             cr.fill()
 
-            // 実値。発光を模して薄い外側 -> 濃い内側の順に重ねる
-            cr.setSourceRGBA(r, g, b, 0.25)
-            cr.rectangle(x - 1, h - bh - 1, bw + 2, bh + 1)
-            cr.fill()
-            cr.setSourceRGBA(r, g, b, 0.95)
-            cr.rectangle(x, h - bh, bw, bh)
+            cr.setSourceRGBA(r, g, b, 1)
+            cr.rectangle(Math.round(x), Math.round(h - bh), Math.round(bw), Math.round(bh))
             cr.fill()
           })
         })
@@ -316,18 +400,18 @@ function MemoryBar({ mem }: { mem: Accessor<{ used: number; cached: number; tota
           const m = mem.get()
           if (!m.total) return
 
-          const usedW = (m.used / m.total) * w
-          const cachedW = (m.cached / m.total) * w
+          const usedW = Math.round((m.used / m.total) * w)
+          const cachedW = Math.round((m.cached / m.total) * w)
 
-          cr.setSourceRGBA(0, 0.94, 1, 0.1)
+          cr.setSourceRGBA(...SLOT, 1)
           cr.rectangle(0, 0, w, h)
           cr.fill()
 
-          cr.setSourceRGBA(0.49, 0.96, 0.63, 0.9)
+          cr.setSourceRGBA(...rgb(tokens.series.memory), 1)
           cr.rectangle(0, 0, usedW, h)
           cr.fill()
 
-          cr.setSourceRGBA(0.71, 0.49, 0.96, 0.65)
+          cr.setSourceRGBA(...rgb(tokens.color.slate), 1)
           cr.rectangle(usedW, 0, cachedW, h)
           cr.fill()
         })
@@ -375,7 +459,7 @@ function SystemHud() {
 
   return (
     <box class="hud" orientation={Gtk.Orientation.VERTICAL} spacing={12}>
-      <label class="hud-title" label="◤ SYSTEM MONITOR ◢" />
+      <label class="hud-title" label="SYSTEM MONITOR" />
 
       <box orientation={Gtk.Orientation.VERTICAL} spacing={5}>
         <box>
@@ -461,23 +545,23 @@ function MemoryBreakdown({ info }: { info: Accessor<MemInfo> }) {
           if (!m.total) return
 
           const used = m.total - m.available
-          const segments: [number, [number, number, number], number][] = [
-            [used, [0.49, 0.96, 0.63], 0.95],
-            [m.buffers, [0.97, 0.96, 0.23], 0.8],
-            [m.cached, [0.71, 0.49, 0.96], 0.7],
+          const segments: [number, string][] = [
+            [used, tokens.series.memory],
+            [m.buffers, tokens.color.amber],
+            [m.cached, tokens.color.slate],
           ]
 
-          cr.setSourceRGBA(0, 0.94, 1, 0.1)
+          cr.setSourceRGBA(...SLOT, 1)
           cr.rectangle(0, 0, w, h)
           cr.fill()
 
           let x = 0
-          for (const [kb, [r, g, b], a] of segments) {
-            const seg = (kb / m.total) * w
-            cr.setSourceRGBA(r, g, b, a)
-            cr.rectangle(x, 0, seg, h)
+          for (const [kb, color] of segments) {
+            const next = Math.round(x + (kb / m.total) * w)
+            cr.setSourceRGBA(...rgb(color), 1)
+            cr.rectangle(x, 0, next - x, h)
             cr.fill()
-            x += seg
+            x = next
           }
         })
 
@@ -509,7 +593,7 @@ function MemoryHud() {
 
   return (
     <box class="hud" orientation={Gtk.Orientation.VERTICAL} spacing={12}>
-      <label class="hud-title" label="◤ MEMORY ◢" />
+      <label class="hud-title" label="MEMORY" />
 
       <box orientation={Gtk.Orientation.VERTICAL} spacing={5}>
         <box>
@@ -542,7 +626,7 @@ function MemoryHud() {
 
       <box orientation={Gtk.Orientation.VERTICAL} spacing={5}>
         <label class="hud-section" label="HISTORY (60s)" halign={Gtk.Align.START} />
-        <Sparkline values={history} width={280} height={44} scale="range" rgb={[0.49, 0.96, 0.63]} />
+        <Sparkline values={history} width={280} height={44} scale="range" color={tokens.series.memory} />
       </box>
 
       <box orientation={Gtk.Orientation.VERTICAL} spacing={5}>
@@ -647,7 +731,7 @@ function ThermalHud() {
 
   return (
     <box class="hud" orientation={Gtk.Orientation.VERTICAL} spacing={12}>
-      <label class="hud-title" label="◤ THERMAL ◢" />
+      <label class="hud-title" label="THERMAL" />
 
       <label
         class={createComputed(() => {
@@ -719,19 +803,19 @@ function NetworkHud() {
 
   return (
     <box class="hud" orientation={Gtk.Orientation.VERTICAL} spacing={12}>
-      <label class="hud-title" label="◤ NETWORK ◢" />
+      <label class="hud-title" label="NETWORK" />
 
       <box orientation={Gtk.Orientation.VERTICAL} spacing={5}>
         <box>
           <label class="hud-section" label="DOWNLINK" hexpand halign={Gtk.Align.START} />
           <label class="hud-value" label={speed((s) => fmtBytes(s.down) + "/s")} />
         </box>
-        <Sparkline values={down} width={280} height={38} max={5e6} rgb={[0, 0.94, 1]} />
+        <Sparkline values={down} width={280} height={38} max={5e6} color={tokens.series.net_down} />
         <box>
           <label class="hud-section" label="UPLINK" hexpand halign={Gtk.Align.START} />
           <label class="hud-value" label={speed((s) => fmtBytes(s.up) + "/s")} />
         </box>
-        <Sparkline values={up} width={280} height={38} max={2e6} rgb={[1, 0.16, 0.43]} />
+        <Sparkline values={up} width={280} height={38} max={2e6} color={tokens.series.net_up} />
       </box>
 
       <box orientation={Gtk.Orientation.VERTICAL} spacing={3}>
@@ -837,7 +921,7 @@ function ClockHud() {
 
   return (
     <box class="hud" orientation={Gtk.Orientation.VERTICAL} spacing={12}>
-      <label class="hud-title" label="◤ CHRONOMETER ◢" />
+      <label class="hud-title" label="CHRONOMETER" />
 
       <label class="hud-bigclock" label={tick(() => GLib.DateTime.new_now_local().format("%H:%M:%S")!)} />
       <label class="hud-subclock" label={tick(() => GLib.DateTime.new_now_local().format("%Y-%m-%d  %A")!)} />
@@ -921,18 +1005,18 @@ function HealthBar({ cell }: { cell: Accessor<ReturnType<typeof readBatteryCell>
           const health = c.energyFull / c.energyDesign
           const now = c.energyNow / c.energyDesign
 
-          cr.setSourceRGBA(0, 0.94, 1, 0.1)
+          cr.setSourceRGBA(...SLOT, 1)
           cr.rectangle(0, 0, w, h)
           cr.fill()
 
           // 劣化して失われた分まで含めた満充電容量
-          cr.setSourceRGBA(0.71, 0.49, 0.96, 0.45)
-          cr.rectangle(0, 0, health * w, h)
+          cr.setSourceRGBA(...rgb(tokens.color.slate), 1)
+          cr.rectangle(0, 0, Math.round(health * w), h)
           cr.fill()
 
           // 現在の残量
-          cr.setSourceRGBA(0, 0.94, 1, 0.95)
-          cr.rectangle(0, 0, now * w, h)
+          cr.setSourceRGBA(...rgb(tokens.state.ok), 1)
+          cr.rectangle(0, 0, Math.round(now * w), h)
           cr.fill()
         })
 
@@ -957,7 +1041,7 @@ function BatteryHud() {
 
   return (
     <box class="hud" orientation={Gtk.Orientation.VERTICAL} spacing={12}>
-      <label class="hud-title" label="◤ POWER CELL ◢" />
+      <label class="hud-title" label="POWER CELL" />
 
       <label
         class={createComputed(() => `hud-bigclock ${percentage() <= 0.15 && !charging() ? "critical" : ""}`)}
@@ -1000,7 +1084,7 @@ function BatteryHud() {
 
       <box orientation={Gtk.Orientation.VERTICAL} spacing={5}>
         <label class="hud-section" label="LEVEL HISTORY" halign={Gtk.Align.START} />
-        <Sparkline values={history} width={280} height={40} scale="range" rgb={[0, 0.94, 1]} />
+        <Sparkline values={history} width={280} height={40} scale="range" color={tokens.state.ok} />
       </box>
     </box>
   )
@@ -1025,7 +1109,7 @@ function Cpu({ onToggle }: { onToggle: (x: number) => void }) {
       <box class="mod-row" spacing={5}>
         <label class="mod-icon" label="󰻠" />
         <label class="mod-value" label={usage(pct)} />
-        <Sparkline values={history} rgb={[0.97, 0.96, 0.23]} />
+        <Sparkline values={history} color={tokens.series.cpu} />
       </box>
     </HudButton>
   )
@@ -1046,7 +1130,7 @@ function Memory({ onToggle }: { onToggle: (x: number) => void }) {
       <box class="mod-row" spacing={5}>
         <label class="mod-icon" label="󰍛" />
         <label class="mod-value" label={usage(pct)} />
-        <Sparkline values={history} rgb={[0.49, 0.96, 0.63]} scale="range" />
+        <Sparkline values={history} color={tokens.series.memory} scale="range" />
       </box>
     </HudButton>
   )
@@ -1570,12 +1654,12 @@ function NetSpeed() {
       <box spacing={5}>
         <label class="mod-icon net-down" label="↓" />
         <label class="mod-value net-down" label={speed((s) => fmtBytes(s.down))} />
-        <Sparkline values={down} max={5e6} width={38} height={12} rgb={[0, 0.94, 1]} />
+        <Sparkline values={down} max={5e6} width={38} height={12} color={tokens.series.net_down} />
       </box>
       <box spacing={5}>
         <label class="mod-icon net-up" label="↑" />
         <label class="mod-value net-up" label={speed((s) => fmtBytes(s.up))} />
-        <Sparkline values={up} max={2e6} width={38} height={12} rgb={[1, 0.16, 0.43]} />
+        <Sparkline values={up} max={2e6} width={38} height={12} color={tokens.series.net_up} />
       </box>
     </box>
   )
@@ -1845,18 +1929,15 @@ export default function Bar(gdkmonitor: Gdk.Monitor) {
       anchor={TOP | LEFT | RIGHT}
       application={app}
     >
-      <centerbox
-      >
-        <box $type="start" spacing={8}>
+      <centerbox class="bar-body">
+        <box $type="start" spacing={6}>
           <Logo />
           <box class="island workspaces-island" valign={Gtk.Align.CENTER}>
-            <Workspaces />
+            <Workspaces connector={gdkmonitor.connector} />
           </box>
         </box>
 
-        <box $type="center" />
-
-        <box $type="end" spacing={8}>
+        <box $type="end" spacing={6}>
           <box
             class="island island-system"
             orientation={Gtk.Orientation.VERTICAL}

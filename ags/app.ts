@@ -2,11 +2,13 @@ import app from "ags/gtk4/app"
 import { createRoot } from "ags"
 import GLib from "gi://GLib"
 import type Gdk from "gi://Gdk"
+import theme from "../archflat/gen/gtk4.css"
 import style from "./style.css"
 import Bar from "./widget/bar"
 
 app.start({
-  css: style,
+  // archflat のトークン (CSS 変数) を先に読み込み、style.css から参照する
+  css: theme + style,
   main() {
     /**
      * main() は起動時に一度しか呼ばれないので、ここでモニタ一覧を map しただけだと

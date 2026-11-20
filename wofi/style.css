@@ -1,23 +1,33 @@
 /* ═══════════════════════════════════════════════════════════════
-   wofi — ags バーと同じサイバーパンクのパレット
-   wofi は GTK3 ベースなので、GTK4 で使える指定が一部通らない
+   wofi: archflat (Arch Linux 配色のフラット)
+
+   色は ~/.config/archflat/tokens.toml のトークンを、gen/gtk3.css の
+   @define-color (@r_* @st_*) で参照する。ここに 16 進の色を直接書かない。
+   wofi は GTK3 ベースで CSS 変数が使えないため、寸法はここに書く。
+   値は tokens.toml の [density.window] [space] に合わせる。
+
+   - 柄・グラデーション・影は使わず、面は単色で塗る
+   - 差し色は Arch の青 (@r_focus) の 1 色。選択中の項目と入力欄の輪郭だけを塗る
    ═══════════════════════════════════════════════════════════════ */
 
+/* wofi は CSS を文字列で読み込むので、相対パスは wofi を起動したディレクトリ基準になる。絶対パスで書く */
+@import url("file:///home/shuhei-yoshida/.config/archflat/gen/gtk3.css");
+
 * {
-  font-family: "Hack Nerd Font", "Symbols Nerd Font", "Noto Sans CJK JP", monospace;
+  font-family: "JetBrainsMono Nerd Font", "Noto Sans CJK JP", "Symbols Nerd Font", monospace;
   font-size: 13px;
 }
 
 window {
   margin: 0px;
-  border: 1px solid rgba(0, 240, 255, 0.45);
-  border-radius: 12px;
-  background-color: rgba(5, 8, 15, 0.97);
-  color: #7de3ef;
+  border: 1px solid @r_window_line;
+  border-radius: 6px;
+  background-color: @r_window;
+  color: @r_window_text;
 }
 
 #outer-box {
-  margin: 10px;
+  margin: 12px;
   border: none;
   background: transparent;
 }
@@ -25,15 +35,16 @@ window {
 #input {
   margin: 0px 0px 8px 0px;
   padding: 8px 12px;
-  border: 1px solid rgba(0, 240, 255, 0.3);
-  border-radius: 8px;
-  color: #00f0ff;
-  background-color: rgba(0, 240, 255, 0.06);
-  caret-color: #00f0ff;
+  border: 1px solid @r_window_line;
+  border-radius: 4px;
+  color: @r_window_text;
+  background-color: @r_bar;
+  caret-color: @r_focus;
+  box-shadow: none;
 }
 
 #input:focus {
-  border: 1px solid rgba(0, 240, 255, 0.8);
+  border: 1px solid @r_focus;
 }
 
 #inner-box {
@@ -50,22 +61,21 @@ window {
 #text {
   margin: 0px 8px;
   border: none;
-  color: #7de3ef;
+  color: @r_window_text;
 }
 
 #entry {
   padding: 6px 4px;
-  border-radius: 8px;
-  border-left: 2px solid transparent;
+  border-radius: 4px;
 }
 
 #entry:selected {
-  background-color: rgba(0, 240, 255, 0.14);
-  border-left: 2px solid #00f0ff;
+  background-color: @r_focus;
+  outline: none;
 }
 
 #entry:selected #text {
-  color: #ffffff;
+  color: @r_on_focus;
   background-color: transparent;
 }
 
@@ -74,13 +84,13 @@ window {
 #entry #text selection,
 label selection {
   background-color: transparent;
-  color: #ffffff;
+  color: @r_on_focus;
 }
 
 #unselected {
-  color: #7de3ef;
+  color: @r_window_text;
 }
 
 #selected {
-  color: #ffffff;
+  color: @r_on_focus;
 }

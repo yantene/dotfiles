@@ -1,5 +1,16 @@
 -- Look and Feel Configuration (omarchy style)
 -- See https://wiki.hypr.land/Configuring/Basics/Variables/
+--
+-- 色と角丸は archflat のトークン (~/.config/archflat/tokens.toml) から引く。
+-- ags バーと同じく、フラットに Arch の青 1 色でフォーカスを示し、影は付けない
+
+local config_home = os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")
+local theme = dofile(config_home .. "/archflat/gen/theme.lua")
+
+-- トークンの "#rrggbb" を Hyprland の "rgb(rrggbb)" にする
+local function rgb(hex)
+  return "rgb(" .. hex:sub(2) .. ")"
+end
 
 hl.config({
   general = {
@@ -7,17 +18,15 @@ hl.config({
     gaps_out = 8,
     border_size = 2,
     col = {
-      -- ags バーと同じシアン。フォーカス中はマゼンタへのグラデーション。
-      -- Lua 設定では "色 色 角度" の文字列ではなく colors 配列で渡す
-      active_border = { colors = { "rgba(00f0ffee)", "rgba(ff2a6dcc)" }, angle = 45 },
-      inactive_border = "rgba(14303aee)",
+      active_border = rgb(theme.role.focus),
+      inactive_border = rgb(theme.role.window_line),
     },
     layout = "dwindle",
   },
 
   decoration = {
-    -- ags バーの島 (8px) に合わせる
-    rounding = 8,
+    -- 通知や HUD の窓と同じ角丸
+    rounding = theme.density.window.radius,
 
     blur = {
       enabled = true,
@@ -26,11 +35,7 @@ hl.config({
     },
 
     shadow = {
-      enabled = true,
-      range = 12,
-      render_power = 3,
-      color = "rgba(00f0ff33)",
-      color_inactive = "rgba(00000055)",
+      enabled = false,
     },
   },
 
@@ -46,7 +51,7 @@ hl.config({
   misc = {
     disable_hyprland_logo = true,
     disable_splash_rendering = true,
-    background_color = "rgb(05080f)",
+    background_color = rgb(theme.role.bg),
     vrr = 2,
     focus_on_activate = true,
     animate_manual_resizes = true,

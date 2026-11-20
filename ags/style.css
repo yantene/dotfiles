@@ -1,69 +1,53 @@
 /* ═══════════════════════════════════════════════════════════════
-   CYBERPUNK — ネオン / 走査線 / グロー
+   archflat: Arch Linux 配色のフラットなバー
 
-   余白は 4 の倍数、角丸は 4 段階 (4 / 7 / 10 / 14) に揃えている
+   色・線・余白・角丸・書体は ~/.config/archflat/tokens.toml のトークンを
+   CSS 変数で参照する (gen/gtk4.css を app.ts で先に読み込む)。
+   ここに 16 進の色や寸法を直接書かない。
+
+   - フラット。柄・グラデーション・影は使わず、面は単色で塗る
+   - 島は輪郭線を引かず、バーの帯との明暗差と角丸 (--bar-radius) で分ける
+   - 差し色は Arch の青 (--r-focus) の 1 色。ロゴ・時計・選択中のものだけを塗る
+   - バーの島は細く小さく (--bar-*)、HUD やメニューの窓は余白を広く (--window-*)
    ═══════════════════════════════════════════════════════════════ */
 
-/* パレット (系統ごとに色を割り当てる)
-   背景     #05080f
-   シアン   #00f0ff   主系統: ロゴ / 島の枠 / 時計 / 電源
-   イエロー #f7f43a   CPU
-   グリーン #7cf6a0   メモリ
-   レッド   #ff5544   温度
-   マゼンタ #ff2a6d   音声 / 上り帯域
-   パープル #b47cf6   ネットワーク / IP
-   水色     #5fd8e8   通信 / 天気
-   ゴールド #ffb627   為替 / warning
-   ミュート #2f5563   無効・切断
-*/
-
 * {
-  font-family: "Hack Nerd Font", "Symbols Nerd Font", "Noto Sans CJK JP", monospace;
-  font-size: 12px;
-  font-weight: 500;
+  font-family: var(--font-body);
+  font-size: var(--fs-body);
+  font-weight: normal;
+  letter-spacing: 0;
   min-height: 0;
   padding: 0;
   margin: 0;
   border: none;
+  border-radius: 0;
   background: transparent;
-  letter-spacing: 0.4px;
+  box-shadow: none;
+  text-shadow: none;
 }
 
 /* ─────────────────────────────────────────────────────────────────
    バー本体
    ───────────────────────────────────────────────────────────────── */
 window.Bar {
-  background-color: #05080f;
-  background-image: repeating-linear-gradient(
-    0deg,
-    rgba(0, 240, 255, 0.03) 0px,
-    rgba(0, 240, 255, 0.03) 1px,
-    transparent 1px,
-    transparent 3px
-  );
-  color: #7de3ef;
-  border-bottom: 1px solid rgba(0, 240, 255, 0.35);
-  box-shadow: inset 0 -12px 20px -14px rgba(0, 240, 255, 0.55);
+  background-color: var(--r-bar);
+  color: var(--r-island-text);
 }
 
-window.Bar > centerbox {
-  /* 高さは島の中身に任せる。min-height を置くと余りが上下に散る */
-  padding: 0 10px;
+/* 縁から島まで、島どうしの間 (box の spacing) を同じ --bar-gap で揃える */
+.bar-body {
+  padding: var(--bar-gap);
 }
 
 /* ─────────────────────────────────────────────────────────────────
    島
    ───────────────────────────────────────────────────────────────── */
 .island {
-  /* 枠線をやめて背景の濃度差だけでグループを示す。
-     min-height は 1 行の島 (ワークスペース / トレイ) を 2 行の島に合わせるため */
-  min-height: 39px;
-  background-color: rgba(0, 240, 255, 0.06);
-  border: none;
-  border-radius: 8px;
-  padding: 1px 8px;
-  /* 上は画面端に詰めて、下だけ余白を持たせる */
-  margin: 0 0 3px 0;
+  /* 1 行の島 (ワークスペース / トレイ) も 2 行の島と同じ高さに揃える */
+  min-height: var(--bar-height);
+  background-color: var(--r-island);
+  border-radius: var(--bar-radius);
+  padding: 0 var(--bar-pad-x);
 }
 
 /* ─────────────────────────────────────────────────────────────────
@@ -80,12 +64,11 @@ window.Bar > centerbox {
 .notification,
 .idle-inhibitor,
 .weather,
-.forex {
-  padding: 3px 10px;
-  border-radius: 7px;
-  color: #5fd8e8;
-  text-shadow: 0 0 4px rgba(0, 240, 255, 0.35);
-  transition: all 0.18s ease;
+.market,
+.netspeed {
+  padding: 0 var(--sp-s);
+  min-height: 18px;
+  color: var(--r-island-text);
 }
 
 .cpu:hover,
@@ -99,238 +82,305 @@ window.Bar > centerbox {
 .notification:hover,
 .idle-inhibitor:hover,
 .weather:hover,
-.forex:hover {
-  background-color: rgba(0, 240, 255, 0.12);
-  color: #ffffff;
-  text-shadow: 0 0 10px rgba(0, 240, 255, 0.9);
+.market:hover {
+  background-color: var(--r-hover);
+  border-radius: var(--bar-radius);
 }
 
-.cpu {
-  color: #f7f43a;
-  text-shadow: 0 0 4px rgba(247, 244, 58, 0.4);
+/* 2 行の島の 1 行。縦位置を島またぎで揃えるため全モジュールで共通にする */
+.mod-row {
+  min-height: 18px;
+  padding: 0 var(--sp-xs);
 }
 
-.memory {
-  color: #7cf6a0;
-  text-shadow: 0 0 4px rgba(124, 246, 160, 0.4);
+/* 3 段に積む行 (相場)。12px x 3 = 36px で 2 段の島と同じ高さ */
+.mod-row-sm {
+  min-height: 12px;
+  padding: 0 var(--sp-xs);
 }
 
-.temperature {
-  color: #ff5544;
-  text-shadow: 0 0 4px rgba(255, 85, 68, 0.4);
+/* JetBrains Mono は字の大きさの 1.32 倍の行高を取るので、3 段の相場や 2 段の時計が
+   島の高さ (--bar-height) から溢れる。line-height は字の行高への倍率なので、
+   0.9 で 10px の字を 12px、18px の字を 22px の行に収める */
+.mod-row-sm label,
+.clock-date,
+.clock-time {
+  line-height: 0.9;
 }
 
-.battery,
-.clock,
-.notification {
-  color: #00f0ff;
+/* アイコンやラベルの幅を揃えて、値の開始位置を島またぎで合わせる */
+.mod-icon {
+  color: var(--r-island-label);
+  min-width: 16px;
 }
 
-.volume {
-  color: #ff2a6d;
-  text-shadow: 0 0 4px rgba(255, 42, 109, 0.4);
-}
-
-.network,
-.weather {
-  color: #5fd8e8;
-}
-
-.ip-line {
-  color: #b47cf6;
-  font-size: 10px;
-  letter-spacing: 0.5px;
-  text-shadow: 0 0 4px rgba(180, 124, 246, 0.3);
-}
-
-.ip-line.v6 {
-  color: #7a5bb8;
-}
-
-.ip {
-  color: #b47cf6;
-  text-shadow: 0 0 4px rgba(180, 124, 246, 0.35);
-}
-
-.market {
-  color: #ffb627;
-  text-shadow: 0 0 4px rgba(255, 182, 39, 0.35);
-}
-
-.clock {
-  font-weight: 700;
-  letter-spacing: 1px;
+.mod-value {
+  color: var(--r-island-text);
 }
 
 /* 状態 */
 .warning {
-  color: #ffb627;
-  text-shadow: 0 0 8px rgba(255, 182, 39, 0.8);
+  color: var(--st-warning);
 }
 
 .critical {
-  color: #ff2a6d;
-  background-color: rgba(255, 42, 109, 0.16);
-  text-shadow: 0 0 12px rgba(255, 42, 109, 1);
-  animation: alert-pulse 1.1s ease-in-out infinite alternate;
+  color: var(--st-critical);
+  animation: blink 1.2s ease-in-out infinite;
 }
 
 .network.disconnected,
+.network.disconnected .mod-icon,
 .volume.muted,
+.volume.muted .mod-icon,
+.volume.muted .mod-value,
 .idle-inhibitor {
-  color: #2f5563;
-  text-shadow: none;
+  color: var(--r-muted);
 }
 
 .idle-inhibitor.activated {
-  color: #f7f43a;
-  text-shadow: 0 0 9px rgba(247, 244, 58, 0.85);
+  color: var(--r-on-focus);
+  background-color: var(--r-focus);
 }
 
 /* ─────────────────────────────────────────────────────────────────
    ロゴ
    ───────────────────────────────────────────────────────────────── */
+/* 地を塗らず、Arch の青のロゴをバーの帯に直接置く */
 .logo {
-  color: #00f0ff;
-  font-size: 16px;
-  padding: 0 10px 0 6px;
-  text-shadow: 0 0 12px rgba(0, 240, 255, 0.95);
+  min-height: var(--bar-height);
+  /* Nerd Font の字形は送り幅からはみ出すので、右を広めに空ける */
+  padding: 0 var(--sp-l) 0 var(--sp-s);
+  color: var(--r-focus);
+  font-size: var(--fs-logo);
 }
 
 /* ─────────────────────────────────────────────────────────────────
    ワークスペース
    ───────────────────────────────────────────────────────────────── */
 .workspaces .workspace {
-  padding: 3px 11px;
-  margin: 2px 1px;
-  color: #4a7683;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  transition: all 0.18s ease;
+  min-width: 24px;
+  padding: 0 var(--sp-s);
+  margin: var(--sp-xs) 0;
+  color: var(--r-muted);
+}
+
+/* 番号は時計と同じく 2 倍の大きさで出し、ドットの粒を 2px に揃える。
+   * で書体を毎要素に指定しているので、ボタンの中のラベルを直接指す */
+.workspaces .workspace label {
+  font-size: var(--fs-large);
+  /* 字の右に字間の 1 ドット (2 倍で 2px) が付いて左に寄るので、左にも同じだけ空ける */
+  padding-left: var(--sp-xs);
 }
 
 .workspaces .workspace:hover {
-  color: #7de3ef;
-  background-color: rgba(0, 240, 255, 0.1);
+  color: var(--r-island-text);
+  background-color: var(--r-hover);
+}
+
+.workspaces .workspace {
+  border-radius: var(--bar-radius);
+}
+
+/* 担当モニタごとのグループ。並びはモニタの物理配置どおり */
+/* 番号の枠を島の縁から上下左右同じだけ (--sp-xs) 内側に置く */
+.workspaces-island {
+  padding: 0;
+}
+
+.workspaces .ws-group {
+  padding: 0 var(--sp-xs);
+}
+
+/* このバーのモニタのグループは、地を一段明るくする */
+.workspaces .ws-group.here {
+  background-color: var(--r-bg-grid);
+  border-radius: var(--bar-radius);
+}
+
+/* そのモニタに表示中 (フォーカスは別モニタ) */
+.workspaces .workspace.shown {
+  color: var(--r-island-text);
+  box-shadow: inset 0 -3px 0 var(--r-title);
 }
 
 .workspaces .workspace.active {
-  color: #00f0ff;
-  background-color: rgba(0, 240, 255, 0.14);
-  border: 1px solid rgba(0, 240, 255, 0.6);
-  text-shadow: 0 0 10px rgba(0, 240, 255, 1);
-  box-shadow: inset 0 0 12px rgba(0, 240, 255, 0.22), 0 0 6px rgba(0, 240, 255, 0.3);
+  color: var(--r-on-focus);
+  background-color: var(--r-focus);
 }
 
 .workspaces .workspace.urgent {
-  color: #ff2a6d;
-  border: 1px solid rgba(255, 42, 109, 0.7);
-  text-shadow: 0 0 10px rgba(255, 42, 109, 1);
-  animation: alert-pulse 0.9s ease-in-out infinite alternate;
+  color: var(--r-on-focus);
+  background-color: var(--st-critical);
+  animation: blink 1.2s ease-in-out infinite;
 }
 
 /* ─────────────────────────────────────────────────────────────────
-   ネットワーク速度
+   計器
    ───────────────────────────────────────────────────────────────── */
-.netspeed {
-  padding: 3px 8px;
-}
-
-.net-down {
-  color: #00f0ff;
-  text-shadow: 0 0 4px rgba(0, 240, 255, 0.45);
-}
-
-.net-up {
-  color: #ff2a6d;
-  text-shadow: 0 0 4px rgba(255, 42, 109, 0.45);
-}
-
 .sparkline {
-  margin: 0 3px 0 1px;
+  margin: 0 var(--sp-s) 0 var(--sp-xs);
+}
+
+/* 矢印だけ系列の色にして、数値は島の文字色のまま */
+.net-down.mod-icon {
+  color: var(--s-net-down);
+}
+
+.net-up.mod-icon {
+  color: var(--s-net-up);
+}
+
+.temp-name,
+.market-name,
+.quote-name {
+  color: var(--r-island-label);
+  font-family: var(--font-small);
+  font-size: var(--fs-small);
+  min-width: 30px;
+}
+
+.temp-value {
+  color: var(--s-temp);
+}
+
+.temp-value.warning {
+  color: var(--st-warning);
+}
+
+.temp-value.critical {
+  color: var(--st-critical);
+}
+
+.ip-line {
+  color: var(--r-island-text);
+}
+
+.ip-line.v6 {
+  color: var(--r-muted);
+}
+
+.quote-price,
+.quote-change {
+  font-family: var(--font-small);
+  font-size: var(--fs-small);
+  color: var(--r-island-text);
+}
+
+.quote-change {
+  margin-left: var(--sp-s);
+  color: var(--r-muted);
+}
+
+.quote-change.up {
+  color: var(--st-up);
+}
+
+.quote-change.down {
+  color: var(--st-down);
+}
+
+/* 時計だけ選択色で塗って目印にする。日付は小さく、時刻は大きく */
+.island-time {
+  background-color: var(--r-focus);
+}
+
+.island-time .clock,
+.island-time .clock:hover {
+  color: var(--r-on-focus);
+  background-color: transparent;
+}
+
+/* 選択色の上では hover の面を出さない */
+.island-time .clock:hover {
+  background-color: transparent;
+}
+
+.clock-row-date {
+  min-height: 12px;
+}
+
+.clock-row-time {
+  min-height: 22px;
+}
+
+.clock-date {
+  color: var(--r-on-focus);
+  font-family: var(--font-small);
+  font-size: var(--fs-small);
+}
+
+.clock-time {
+  color: var(--r-on-focus);
+  font-size: var(--fs-large);
 }
 
 /* ─────────────────────────────────────────────────────────────────
    トレイ
    ───────────────────────────────────────────────────────────────── */
 .tray .tray-item {
-  padding: 3px 6px;
-  border-radius: 7px;
-  transition: all 0.18s ease;
+  padding: var(--sp-xs) var(--sp-s);
+}
+
+.tray .tray-item {
+  border-radius: var(--bar-radius);
 }
 
 .tray .tray-item:hover {
-  background-color: rgba(0, 240, 255, 0.12);
+  background-color: var(--r-hover);
 }
 
 /* ─────────────────────────────────────────────────────────────────
-   ツールチップ
+   ツールチップとメニュー
    ───────────────────────────────────────────────────────────────── */
 tooltip {
-  background-color: #05080f;
-  border: 1px solid rgba(0, 240, 255, 0.35);
-  border-radius: 10px;
-  padding: 10px 14px;
-  box-shadow: 0 0 20px rgba(0, 240, 255, 0.18);
+  background-color: var(--r-window);
+  border: var(--bar-line) solid var(--r-window-line);
+  border-radius: var(--bar-radius);
+  padding: var(--sp-s) var(--sp-m);
 }
 
 tooltip label {
-  color: #7de3ef;
-  text-shadow: 0 0 4px rgba(0, 240, 255, 0.3);
+  color: var(--r-window-text);
 }
 
-/* ─────────────────────────────────────────────────────────────────
-   コンテキストメニュー
-   実ノードは popover.menu > ... > modelbutton
-   ───────────────────────────────────────────────────────────────── */
 popover.background > contents,
 popover > contents {
-  background-color: #05080f;
-  color: #7de3ef;
-  border: 1px solid rgba(0, 240, 255, 0.35);
-  border-radius: 12px;
-  padding: 10px;
-  box-shadow: 0 0 26px rgba(0, 240, 255, 0.2);
+  background-color: var(--r-window);
+  color: var(--r-window-text);
+  border: var(--window-line) solid var(--r-window-line);
+  border-radius: var(--window-radius);
+  padding: var(--sp-s);
 }
 
 popover.menu.background > contents,
 popover.menu > contents {
-  padding: 6px;
   min-width: 220px;
 }
 
 popover.menu modelbutton {
-  background-color: transparent;
-  color: #7de3ef;
-  font-size: 13px;
-  border-radius: 8px;
-  padding: 8px 12px;
-  margin: 1px 0;
-  min-height: 30px;
-  border-left: 2px solid transparent;
-  transition: all 0.15s ease;
+  border-radius: var(--bar-radius);
+  color: var(--r-window-text);
+  padding: var(--sp-s) var(--sp-m);
+  min-height: 24px;
 }
 
 popover.menu modelbutton:hover {
-  background-color: rgba(0, 240, 255, 0.13);
-  border-left: 2px solid #00f0ff;
-  color: #ffffff;
-  text-shadow: 0 0 8px rgba(0, 240, 255, 0.9);
+  color: var(--r-on-focus);
+  background-color: var(--r-focus);
 }
 
 popover.menu modelbutton:active {
-  background-color: rgba(0, 240, 255, 0.24);
+  color: var(--r-on-focus);
+  background-color: var(--r-hover);
 }
 
 popover.menu modelbutton:disabled {
-  color: #2f5563;
-  text-shadow: none;
+  color: var(--r-muted);
 }
 
 popover.menu modelbutton.title {
-  color: #00f0ff;
-  font-weight: 700;
-  letter-spacing: 1px;
+  color: var(--r-on-focus);
+  background-color: var(--r-title);
 }
 
 /* インジケータの箱は印の無い項目にも存在する。幅を与えて左端を揃える */
@@ -339,29 +389,20 @@ popover.menu modelbutton > box.horizontal {
 }
 
 popover.menu modelbutton radio,
-popover.menu modelbutton check {
-  min-width: 14px;
-  min-height: 14px;
-}
-
-popover.menu modelbutton radio:checked,
-popover.menu modelbutton check:checked {
-  color: #00f0ff;
-}
-
+popover.menu modelbutton check,
 popover.menu modelbutton arrow {
-  min-width: 14px;
-  min-height: 14px;
+  min-width: 12px;
+  min-height: 12px;
 }
 
 popover.menu separator {
-  background-color: rgba(0, 240, 255, 0.22);
+  background-color: var(--r-window-line);
   min-height: 1px;
-  margin: 6px 8px;
+  margin: var(--sp-s) 0;
 }
 
 /* ─────────────────────────────────────────────────────────────────
-   HUD ウィンドウ
+   HUD ウィンドウ: 単色の窓 + 青い見出し
    layer surface 上の popover はフォーカス解決で落ちるため、
    ポップオーバーではなく自前のサーフェスとして出す
    ───────────────────────────────────────────────────────────────── */
@@ -370,365 +411,167 @@ window.HudWindow {
 }
 
 .hud-frame {
-  background-color: rgba(5, 8, 15, 0.97);
-  background-image: repeating-linear-gradient(
-    0deg,
-    rgba(0, 240, 255, 0.035) 0px,
-    rgba(0, 240, 255, 0.035) 1px,
-    transparent 1px,
-    transparent 3px
-  );
-  border: 1px solid rgba(0, 240, 255, 0.4);
-  border-radius: 14px;
-  padding: 18px 20px;
-  box-shadow: 0 0 44px rgba(0, 240, 255, 0.22), inset 0 0 32px rgba(0, 240, 255, 0.05);
+  background-color: var(--r-window);
+  border: var(--window-line) solid var(--r-window-line);
+  border-radius: var(--window-radius);
+  padding: 0 0 var(--window-pad-y) 0;
 }
 
 .hud {
-  min-width: 268px;
+  min-width: 280px;
 }
 
-.hud-title {
-  color: #00f0ff;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 3px;
-  text-shadow: 0 0 14px rgba(0, 240, 255, 0.9);
-  padding-bottom: 2px;
+.hud > * {
+  margin: 0 var(--window-pad-x);
+}
+
+/* 見出し: 青の単色。上の角だけ窓に合わせて丸める */
+.hud > .hud-title {
+  margin: 0 0 var(--sp-m) 0;
+  min-height: var(--window-title-h);
+  padding: 0 var(--window-pad-x);
+  color: var(--r-on-focus);
+  background-color: var(--r-title);
+  border-radius: var(--window-radius) var(--window-radius) 0 0;
+  font-weight: bold;
 }
 
 .hud-section {
-  color: #5fd8e8;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 2px;
-  text-shadow: 0 0 5px rgba(0, 240, 255, 0.4);
+  color: var(--r-island-label);
+  font-family: var(--font-small);
+  font-size: var(--fs-small);
 }
 
 .hud-value {
-  color: #f7f43a;
-  font-size: 10px;
-  letter-spacing: 1px;
-  text-shadow: 0 0 5px rgba(247, 244, 58, 0.45);
+  color: var(--r-island-text);
 }
 
 .hud-key {
-  color: #5fd8e8;
-  font-size: 10px;
-  letter-spacing: 1.5px;
+  color: var(--r-island-label);
 }
 
 .hud-val {
-  color: #7de3ef;
-  font-size: 10px;
-  letter-spacing: 0.5px;
-  text-shadow: 0 0 4px rgba(0, 240, 255, 0.3);
+  color: var(--r-island-text);
 }
 
 .hud-val.used {
-  color: #7cf6a0;
-  text-shadow: 0 0 5px rgba(124, 246, 160, 0.45);
+  color: var(--s-memory);
 }
 
 .hud-val.beat {
-  color: #ffb627;
-  text-shadow: 0 0 6px rgba(255, 182, 39, 0.5);
+  color: var(--st-warning);
 }
 
 .hud-val.cached {
-  color: #b47cf6;
+  color: var(--r-muted);
 }
 
 .hud-val.buffers {
-  color: #f7f43a;
+  color: var(--c-amber);
 }
 
 .hud-val.local {
-  color: #00f0ff;
-  font-weight: 700;
-  text-shadow: 0 0 8px rgba(0, 240, 255, 0.8);
+  color: var(--r-focus);
 }
 
 .hud-val.muted {
-  color: #2f5563;
-  text-shadow: none;
+  color: var(--r-muted);
 }
 
 .hud-legend {
-  font-size: 9px;
-  letter-spacing: 1px;
+  font-family: var(--font-small);
+  font-size: var(--fs-small);
 }
 
 .hud-legend.used {
-  color: #7cf6a0;
+  color: var(--s-memory);
 }
 
 .hud-legend.cached {
-  color: #b47cf6;
+  color: var(--r-muted);
 }
 
 .hud-legend.buffers {
-  color: #f7f43a;
+  color: var(--c-amber);
 }
 
 .hud-legend.free {
-  color: #00f0ff;
+  color: var(--r-island-line);
 }
 
 .hud-mono {
-  color: #5fd8e8;
-  font-size: 11px;
-  letter-spacing: 0;
-  text-shadow: 0 0 4px rgba(0, 240, 255, 0.25);
+  color: var(--r-island-text);
 }
 
 .hud-bigclock {
-  color: #00f0ff;
-  font-size: 32px;
-  font-weight: 700;
-  letter-spacing: 3px;
-  text-shadow: 0 0 20px rgba(0, 240, 255, 0.8);
+  color: var(--r-focus);
+  font-size: var(--fs-display);
 }
 
 .hud-bigclock.critical {
-  color: #ff2a6d;
+  color: var(--st-critical);
   background-color: transparent;
-  text-shadow: 0 0 20px rgba(255, 42, 109, 0.9);
 }
 
 .hud-subclock {
-  color: #5fd8e8;
-  font-size: 11px;
-  letter-spacing: 2px;
-  text-shadow: 0 0 5px rgba(0, 240, 255, 0.35);
+  color: var(--r-island-label);
 }
 
 .hud-calendar,
 .hud-calendar calendar {
-  background-color: rgba(0, 240, 255, 0.04);
-  color: #7de3ef;
-  border: 1px solid rgba(0, 240, 255, 0.18);
-  border-radius: 10px;
-  padding: 6px;
+  background-color: var(--r-window);
+  color: var(--r-window-text);
+  border: var(--bar-line) solid var(--r-window-line);
+  border-radius: var(--bar-radius);
+  padding: var(--sp-s);
 }
 
 .hud-calendar calendar > header {
-  color: #00f0ff;
+  color: var(--r-on-focus);
+  background-color: var(--r-title);
+}
+
+.hud-calendar calendar > grid > label.day-number:selected {
+  color: var(--r-on-focus);
+  background-color: var(--r-focus);
 }
 
 .core-bars,
 .mem-breakdown {
-  margin: 2px 0;
+  margin: var(--sp-xs) 0;
 }
 
 /* 温度センサーのバー */
+.temp-bar trough,
+.temp-bar block.filled {
+  border-radius: var(--bar-radius);
+}
+
 .temp-bar trough {
-  background-color: rgba(0, 240, 255, 0.1);
-  border-radius: 4px;
+  background-color: var(--r-island-line);
   min-height: 8px;
 }
 
 .temp-bar block.filled {
-  background-color: #ff5544;
-  border-radius: 4px;
-  box-shadow: 0 0 6px rgba(255, 85, 68, 0.5);
+  background-color: var(--s-temp);
 }
 
 .temp-bar.warning block.filled {
-  background-color: #ffb627;
-  box-shadow: 0 0 6px rgba(255, 182, 39, 0.55);
+  background-color: var(--st-warning);
 }
 
 .temp-bar.critical block.filled {
-  background-color: #ff2a6d;
-  box-shadow: 0 0 8px rgba(255, 42, 109, 0.75);
+  background-color: var(--st-critical);
 }
 
 /* ─────────────────────────────────────────────────────────────────
-   アニメーション
+   アニメーション: 警告はゆっくり明滅させる
    ───────────────────────────────────────────────────────────────── */
-@keyframes alert-pulse {
-  from {
+@keyframes blink {
+  0% {
     opacity: 1;
   }
-  to {
-    opacity: 0.5;
+  50% {
+    opacity: 0.4;
   }
-}
-
-/* ─────────────────────────────────────────────────────────────────
-   2 行表示のモジュール
-
-   縦位置を島またぎで揃えるため、次の 3 つを全モジュールで共通にする
-     - 行の高さ   .mod-row の min-height
-     - 縦の余白   行では 0 にして、島の padding だけで調整する
-     - アイコン幅 .mod-icon の min-width
-   ───────────────────────────────────────────────────────────────── */
-.mod-row {
-  min-height: 19px;
-  padding: 0 2px;
-}
-
-/* 3 段に積む行。13px x 3 = 39px。2 段 (19px x 2 = 38px) とは
-   .island の min-height で揃える */
-.mod-row-sm {
-  min-height: 13px;
-  padding: 0 2px;
-}
-
-.quote-name {
-  color: #5a8a96;
-  font-size: 9px;
-  letter-spacing: 1px;
-  min-width: 30px;
-}
-
-.quote-price {
-  color: #ffb627;
-  font-size: 10px;
-  letter-spacing: 0.3px;
-  text-shadow: 0 0 4px rgba(255, 182, 39, 0.3);
-}
-
-.quote-change {
-  font-size: 9px;
-  letter-spacing: 0.3px;
-  color: #5a8a96;
-}
-
-.quote-change.up {
-  color: #7cf6a0;
-  text-shadow: 0 0 4px rgba(124, 246, 160, 0.45);
-}
-
-.quote-change.down {
-  color: #ff2a6d;
-  text-shadow: 0 0 4px rgba(255, 42, 109, 0.45);
-}
-
-/* ボタン化されているモジュールは padding を横方向だけに寄せる */
-.cpu,
-.memory,
-.volume,
-.battery,
-.network,
-.temperature,
-.market,
-.weather,
-.ip,
-.netspeed,
-.clock,
-.notification,
-.idle-inhibitor {
-  padding: 0 7px;
-  min-height: 19px;
-}
-
-/* アイコンは字形ごとに幅が違うので、枠を与えて数値の開始位置を揃える */
-.mod-icon {
-  font-size: 12px;
-  min-width: 15px;
-}
-
-.mod-value {
-  font-size: 12px;
-  letter-spacing: 0.5px;
-}
-
-.mod-value.ssid {
-  letter-spacing: 0.8px;
-}
-
-.temp-name,
-.market-name {
-  color: #5a8a96;
-  font-size: 10px;
-  letter-spacing: 1px;
-  min-width: 34px;
-}
-
-.temp-value,
-.market-price,
-.market-change {
-  font-size: 12px;
-  letter-spacing: 0.5px;
-}
-
-.temp-value {
-  color: #ff5544;
-  text-shadow: 0 0 4px rgba(255, 85, 68, 0.4);
-}
-
-.temp-value.warning {
-  color: #ffb627;
-  text-shadow: 0 0 6px rgba(255, 182, 39, 0.6);
-}
-
-.temp-value.critical {
-  color: #ff2a6d;
-  text-shadow: 0 0 8px rgba(255, 42, 109, 0.9);
-}
-
-.market-price,
-.forex-price {
-  font-size: 12px;
-  letter-spacing: 0.5px;
-  color: #ffb627;
-  text-shadow: 0 0 4px rgba(255, 182, 39, 0.35);
-}
-
-.market-change.up {
-  color: #7cf6a0;
-  text-shadow: 0 0 5px rgba(124, 246, 160, 0.5);
-}
-
-.market-change.down {
-  color: #ff2a6d;
-  text-shadow: 0 0 5px rgba(255, 42, 109, 0.5);
-}
-
-.ip-line {
-  color: #b47cf6;
-  font-size: 11px;
-  letter-spacing: 0.5px;
-  text-shadow: 0 0 4px rgba(180, 124, 246, 0.3);
-}
-
-.ip-line.v6 {
-  color: #7a5bb8;
-}
-
-/* 日付は控えめに、時刻は大きく。行高の合計は他の島 (18px x 2) と同じ 36px に保つ */
-.clock-row-date {
-  min-height: 14px;
-}
-
-.clock-row-time {
-  min-height: 24px;
-}
-
-.clock-date {
-  color: #5fd8e8;
-  font-size: 9px;
-  letter-spacing: 1.2px;
-}
-
-.clock-time {
-  color: #00f0ff;
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: 2px;
-  text-shadow: 0 0 8px rgba(0, 240, 255, 0.6);
-}
-
-.net-down.mod-value,
-.net-down.mod-icon {
-  color: #00f0ff;
-  text-shadow: 0 0 4px rgba(0, 240, 255, 0.45);
-}
-
-.net-up.mod-value,
-.net-up.mod-icon {
-  color: #ff2a6d;
-  text-shadow: 0 0 4px rgba(255, 42, 109, 0.45);
 }

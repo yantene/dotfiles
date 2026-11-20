@@ -1,190 +1,266 @@
 /* ═══════════════════════════════════════════════════════════════
-   SwayNC — ags バーと同じサイバーパンクのパレット
+   SwayNC: archflat (Arch Linux 配色のフラット)
 
-   swaync の既定スタイル (/etc/xdg/swaync/style.css) は CSS 変数で
-   組まれているので、変数を上書きすれば構造に手を入れずに配色を変えられる。
-   個別のセレクタは、変数では表現できないもの (走査線・発光・点滅) だけに絞る。
+   色・線・余白・角丸・書体は ~/.config/archflat/tokens.toml のトークンを
+   CSS 変数で参照する (gen/gtk4.css を下で読み込む)。
+   ここに 16 進の色や寸法を直接書かない。
 
-   シアン   #00f0ff  主系統
-   マゼンタ #ff2a6d  critical・閉じる
-   ゴールド #ffb627  DND
-   文字     #7de3ef
-   背景     #05080f
+   - 通知と通知センターは「たまに出る窓」なので、HUD と同じ単色の窓にする。
+     余白は広く (--window-*)、角は --window-radius で丸める
+   - 柄・グラデーション・影は使わない。差し色は Arch の青 (--r-focus) の 1 色
+   - 既定スタイル (/etc/xdg/swaync/style.css) は CSS 変数で組まれているので、
+     まず変数を上書きし、変数で表せないところだけ個別のセレクタで直す
    ═══════════════════════════════════════════════════════════════ */
 
-:root {
-  --cc-bg: rgba(5, 8, 15, 0.96);
-  --noti-border-color: rgba(0, 240, 255, 0.4);
-  --noti-bg: 8, 14, 22;
-  --noti-bg-alpha: 0.97;
-  --noti-bg-darker: rgb(4, 7, 12);
-  --noti-bg-hover: rgb(6, 50, 59);
-  --noti-bg-focus: transparent;
-  --noti-close-bg: rgba(255, 42, 109, 0.18);
-  --noti-close-bg-hover: rgb(255, 42, 109);
-  --text-color: #7de3ef;
-  --text-color-disabled: #2f5563;
-  --bg-selected: #00f0ff;
+@import url("../archflat/gen/gtk4.css");
 
-  --notification-icon-size: 44px;
+:root {
+  --cc-bg: var(--r-island);
+  --noti-border-color: var(--r-window-line);
+  --noti-bg-darker: var(--r-bar);
+  --noti-bg-hover: var(--r-island);
+  --noti-bg-focus: transparent;
+  --noti-close-bg: transparent;
+  --noti-close-bg-hover: var(--st-critical);
+  --text-color: var(--r-island-text);
+  --text-color-disabled: var(--r-muted);
+  --bg-selected: var(--r-focus);
+
+  --notification-icon-size: 48px;
   --notification-group-icon-size: 24px;
-  --border-radius: 10px;
-  --notification-shadow: 0 0 0 1px rgba(0, 240, 255, 0.15), 0 0 22px rgba(0, 240, 255, 0.18);
-  --font-size-body: 12px;
-  --font-size-summary: 13px;
+  --border: var(--window-line) solid var(--r-window-line);
+  --border-radius: var(--window-radius);
+  --notification-shadow: none;
+  --font-size-body: var(--fs-body);
+  --font-size-summary: var(--fs-body);
+  --hover-tranistion: none;
+  --hover-transition: none;
 }
 
 * {
-  font-family: "Hack Nerd Font", "Symbols Nerd Font", "Noto Sans CJK JP", monospace;
-  letter-spacing: 0.4px;
+  font-family: var(--font-body);
+  letter-spacing: 0;
+  text-shadow: none;
+  -gtk-icon-shadow: none;
 }
 
-@keyframes alert-pulse {
-  from {
+@keyframes blink {
+  0% {
     opacity: 1;
   }
-  to {
-    opacity: 0.55;
+  50% {
+    opacity: 0.4;
   }
 }
 
 /* ─────────────────────────────────────────────────────────────────
-   走査線 — バーと同じ 3px 周期
+   通知: 単色の窓
    ───────────────────────────────────────────────────────────────── */
-.control-center,
 .notification-row .notification-background .notification {
-  background-image: repeating-linear-gradient(
-    0deg,
-    rgba(0, 240, 255, 0.03) 0px,
-    rgba(0, 240, 255, 0.03) 1px,
-    transparent 1px,
-    transparent 3px
-  );
+  /* 既定は rgba(var(--noti-bg), alpha) で塗るので、変数ではなく直接塗る */
+  background-color: var(--r-window);
+  border: var(--window-line) solid var(--r-window-line);
+  border-radius: var(--window-radius);
+  box-shadow: none;
 }
 
-.control-center {
-  border: 1px solid rgba(0, 240, 255, 0.4);
-  box-shadow: 0 0 40px rgba(0, 240, 255, 0.2);
-}
-
-/* ─────────────────────────────────────────────────────────────────
-   通知の見出しと本文
-   ───────────────────────────────────────────────────────────────── */
-.notification-row .notification-background .notification .notification-default-action
-  .notification-content .text-box .summary {
-  color: #00f0ff;
-  font-weight: 700;
-  text-shadow: 0 0 8px rgba(0, 240, 255, 0.55);
-}
-
-.notification-row .notification-background .notification .notification-default-action
-  .notification-content .text-box .body {
-  color: #7de3ef;
-}
-
-.notification-row .notification-background .notification .notification-default-action
-  .notification-content .text-box .time {
-  color: #5a8a96;
-  font-size: 10px;
-  letter-spacing: 1px;
+.notification-row .notification-background .notification .notification-default-action,
+.notification-row .notification-background .notification .notification-default-action .notification-content {
+  border-radius: var(--window-radius);
 }
 
 /*
  * ホバー中の通知
  *
- * 既定は内側の .notification-default-action に背景を敷くが、その要素の角丸は
- * 親の枠と噛み合わず、塗りが矩形のままはみ出す。背景は角丸と枠を持つ
- * .notification 側に移し、内側は透明にしておく。
+ * 既定は内側の .notification-default-action に背景を敷くが、それだと輪郭の内側に
+ * もう 1 枚矩形が乗る。内側は透明にして、外側の .notification の地を明るくする。
  */
 .notification-row .notification-background .notification .notification-default-action:hover,
-.control-center .control-center-list .notification .notification-default-action:hover {
+.control-center .control-center-list .notification .notification-default-action:hover,
+.control-center .control-center-list .notification .notification-action:hover {
   background: transparent;
 }
 
 .notification-row:hover .notification-background .notification,
-.notification-row:focus .notification-background .notification,
-.control-center .control-center-list .notification:hover {
-  background-color: rgb(6, 50, 59);
-  border: 1px solid rgba(0, 240, 255, 0.75);
-  box-shadow: 0 0 0 1px rgba(0, 240, 255, 0.2), 0 0 26px rgba(0, 240, 255, 0.3);
+.notification-row:focus .notification-background .notification {
+  background-color: var(--r-bg-grid);
+  border-color: var(--r-title);
 }
 
-.notification-row:hover .notification-background .notification .notification-default-action
-  .notification-content .text-box .summary,
-.notification-row:focus .notification-background .notification .notification-default-action
+/* 見出しは太字にして、帯は塗らない (通知が並ぶと青が強すぎる) */
+.notification-row .notification-background .notification .notification-default-action
   .notification-content .text-box .summary {
-  color: #ffffff;
-  text-shadow: 0 0 10px rgba(0, 240, 255, 0.9);
+  color: var(--r-island-text);
+  padding: var(--sp-xs) 0;
+  font-size: var(--fs-body);
+  font-weight: bold;
 }
 
-/* 重要度 */
+.notification-row .notification-background .notification .notification-default-action
+  .notification-content .text-box .time {
+  color: var(--r-muted);
+  font-family: var(--font-small);
+  font-size: var(--fs-small);
+  margin-right: var(--sp-xl);
+}
+
+.notification-row .notification-background .notification .notification-default-action
+  .notification-content .text-box .body {
+  color: var(--r-island-text);
+  font-size: var(--fs-body);
+  margin-top: var(--sp-s);
+}
+
+/* 重要度: critical は輪郭と見出しを赤にして明滅、low は見出しを控えめにする */
 .notification-row .notification-background .notification.critical {
-  border: 1px solid rgba(255, 42, 109, 0.75);
-  box-shadow: 0 0 0 1px rgba(255, 42, 109, 0.2), 0 0 26px rgba(255, 42, 109, 0.3);
+  border-color: var(--st-critical);
 }
 
 .notification-row .notification-background .notification.critical
   .notification-default-action .notification-content .text-box .summary {
-  color: #ff2a6d;
-  text-shadow: 0 0 10px rgba(255, 42, 109, 0.85);
-  animation: alert-pulse 1.2s ease-in-out infinite alternate;
-}
-
-.notification-row .notification-background .notification.low {
-  border: 1px solid rgba(0, 240, 255, 0.2);
+  color: var(--st-critical);
+  animation: blink 1.2s ease-in-out infinite;
 }
 
 .notification-row .notification-background .notification.low
   .notification-default-action .notification-content .text-box .summary {
-  color: #5fd8e8;
-  text-shadow: none;
+  color: var(--r-island-label);
+  font-weight: normal;
+}
+
+/* 画像とアプリのアイコン */
+.notification-row .notification-background .notification .notification-default-action
+  .notification-content .image,
+.notification-row .notification-background .notification .notification-default-action
+  .notification-content .body-image {
+  border-radius: var(--bar-radius);
+}
+
+/* 進捗バー */
+.notification-row .notification-background .notification .notification-default-action
+  .notification-content progressbar trough {
+  min-height: 8px;
+  background-color: var(--r-island-line);
+  border-radius: var(--bar-radius);
+}
+
+.notification-row .notification-background .notification .notification-default-action
+  .notification-content progressbar progress {
+  min-height: 8px;
+  background-color: var(--r-title);
+  border-radius: var(--bar-radius);
 }
 
 /* アクションボタン */
-.notification-row .notification-background .notification .notification-action > button,
-.control-center .control-center-list .notification .notification-action {
-  color: #5fd8e8;
-  border-top: 1px solid rgba(0, 240, 255, 0.16);
-  font-size: 12px;
+.notification-row .notification-background .notification .notification-alt-actions {
+  background: transparent;
 }
 
-/* 閉じるボタン */
+.notification-row .notification-background .notification .notification-action {
+  border-top: var(--window-line) solid var(--r-window-line);
+}
+
+.notification-row .notification-background .notification .notification-action > button,
+.control-center .control-center-list .notification .notification-action {
+  color: var(--r-island-text);
+  background: transparent;
+  border: none;
+  border-radius: var(--bar-radius);
+  box-shadow: none;
+  font-size: var(--fs-body);
+}
+
+.notification-row .notification-background .notification .notification-action > button:hover {
+  color: var(--r-on-focus);
+  background-color: var(--r-focus);
+}
+
+/* 返信欄 */
+.notification-row .notification-background .notification .notification-default-action
+  .notification-content .inline-reply .inline-reply-entry,
+.notification-row .notification-background .notification .notification-default-action
+  .notification-content .inline-reply .inline-reply-button {
+  color: var(--r-island-text);
+  background-color: var(--r-bar);
+  border: var(--bar-line) solid var(--r-island-line);
+  border-radius: var(--bar-radius);
+}
+
+/* 閉じるボタン: 丸。hover で赤に塗る */
 .close-button {
-  color: #ff2a6d;
-  border-radius: 6px;
-  min-width: 22px;
-  min-height: 22px;
+  color: var(--r-island-text);
+  background: transparent;
+  border: none;
+  border-radius: 999px;
+  min-width: 20px;
+  min-height: 20px;
+  margin-top: var(--sp-m);
+  margin-right: var(--sp-m);
 }
 
 .close-button:hover {
-  color: #05080f;
-  box-shadow: 0 0 12px rgba(255, 42, 109, 0.6);
+  color: var(--r-on-focus);
+  background-color: var(--st-critical);
 }
 
 /* ─────────────────────────────────────────────────────────────────
-   通知センターの見出しとウィジェット
+   通知センター
    ───────────────────────────────────────────────────────────────── */
-.widget-title > label {
-  color: #00f0ff;
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 3px;
-  text-shadow: 0 0 12px rgba(0, 240, 255, 0.7);
+.control-center {
+  background-color: var(--r-window);
+  border: var(--window-line) solid var(--r-window-line);
+  border-radius: var(--window-radius);
+  box-shadow: none;
 }
 
+.control-center .control-center-list .notification {
+  box-shadow: none;
+}
+
+.control-center .control-center-list-placeholder {
+  color: var(--r-muted);
+  opacity: 1;
+}
+
+.widget {
+  border-radius: var(--bar-radius);
+}
+
+/* 見出しの帯: 青の単色。上の角だけ窓に合わせて丸める */
+.widget-title {
+  margin: 0;
+  padding: var(--sp-s) var(--window-pad-x);
+  background-color: var(--r-title);
+  border-radius: var(--window-radius) var(--window-radius) 0 0;
+}
+
+.widget-title > label {
+  color: var(--r-on-focus);
+  font-size: var(--fs-body);
+  font-weight: bold;
+}
+
+/* ボタン: 輪郭なしの面。hover は一段明るく、押下・オンは選択色 */
 .widget-title > button,
 .widget-menubar > .menu-button-bar > .widget-menubar-container button,
 .widget-menubar > revealer * button,
 .widget-buttons-grid flowboxchild > button,
 .widget-inhibitors > button {
-  background-color: rgba(0, 240, 255, 0.08);
-  color: #5fd8e8;
-  border: 1px solid rgba(0, 240, 255, 0.25);
-  border-radius: 8px;
-  font-size: 11px;
-  letter-spacing: 1px;
-  padding: 5px 12px;
-  transition: all 0.18s ease;
+  color: var(--r-island-text);
+  background-color: var(--r-bg-grid);
+  background-image: none;
+  border: none;
+  border-radius: var(--bar-radius);
+  box-shadow: none;
+  font-size: var(--fs-body);
+  padding: var(--sp-xs) var(--sp-m);
+}
+
+/* 青い帯の上のボタンは、帯に溶かして白抜きにする */
+.widget-title > button {
+  color: var(--r-on-focus);
+  background-color: transparent;
+  border: var(--bar-line) solid var(--r-on-focus);
 }
 
 .widget-title > button:hover,
@@ -192,77 +268,85 @@
 .widget-menubar > revealer * button:hover,
 .widget-buttons-grid flowboxchild > button:hover,
 .widget-inhibitors > button:hover {
-  background-color: rgba(0, 240, 255, 0.18);
-  border: 1px solid rgba(0, 240, 255, 0.6);
-  color: #ffffff;
+  background-color: var(--r-hover);
 }
 
+.widget-title > button:active,
 .widget-buttons-grid flowboxchild > button.toggle:checked {
-  background-color: rgba(0, 240, 255, 0.22);
-  border: 1px solid #00f0ff;
-  color: #00f0ff;
-  box-shadow: 0 0 10px rgba(0, 240, 255, 0.35);
+  color: var(--r-on-focus);
+  background-color: var(--r-focus);
+  background-image: none;
 }
 
 .widget-label > label,
 .widget-inhibitors > label,
 .widget-slider label {
-  color: #5a8a96;
-  font-size: 11px;
-  letter-spacing: 1.5px;
+  color: var(--r-island-label);
+  font-family: var(--font-small);
+  font-size: var(--fs-small);
 }
 
-/* おやすみモード */
+/* おやすみモード: 丸いスイッチ。オンは選択色 */
 .widget-dnd label {
-  color: #7de3ef;
-  font-size: 12px;
-  letter-spacing: 1px;
+  color: var(--r-island-text);
+  font-size: var(--fs-body);
 }
 
 .widget-dnd switch {
-  background-color: rgba(0, 240, 255, 0.08);
-  border: 1px solid rgba(0, 240, 255, 0.28);
-  border-radius: 12px;
+  background-color: var(--r-island-line);
+  background-image: none;
+  border: none;
+  border-radius: 999px;
+  box-shadow: none;
 }
 
 .widget-dnd switch:checked {
-  background-color: rgba(255, 182, 39, 0.28);
-  border: 1px solid #ffb627;
-  box-shadow: 0 0 10px rgba(255, 182, 39, 0.35);
+  background-color: var(--r-focus);
+  background-image: none;
 }
 
 .widget-dnd switch slider {
-  background-color: #5fd8e8;
-  border-radius: 10px;
+  background-color: var(--r-island-text);
+  border: none;
+  border-radius: 999px;
+  box-shadow: none;
 }
 
 .widget-dnd switch:checked slider {
-  background-color: #ffb627;
+  background-color: var(--r-on-focus);
 }
 
 /* 通知グループ */
+.notification-group {
+  border-radius: var(--window-radius);
+}
+
 .notification-group .notification-group-headers .notification-group-header {
-  color: #5a8a96;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 1.5px;
+  color: var(--r-island-label);
+  font-family: var(--font-small);
+  font-size: var(--fs-small);
+  font-weight: normal;
 }
 
 .notification-group .notification-group-headers .notification-group-icon {
-  color: #00f0ff;
-}
-
-.notification-group.critical {
-  box-shadow: 0 0 20px rgba(255, 42, 109, 0.22);
+  color: var(--r-title);
 }
 
 /* メディアプレイヤー */
+.widget-mpris .widget-mpris-player {
+  border-radius: var(--window-radius);
+  box-shadow: none;
+}
+
+.widget-mpris .widget-mpris-player .mpris-overlay .widget-mpris-album-art {
+  border-radius: var(--bar-radius);
+}
+
 .widget-mpris .widget-mpris-player .mpris-overlay .widget-mpris-title {
-  color: #00f0ff;
-  font-weight: 700;
-  text-shadow: 0 0 8px rgba(0, 240, 255, 0.5);
+  color: var(--r-island-text);
+  font-weight: normal;
 }
 
 .widget-mpris .widget-mpris-player .mpris-overlay .widget-mpris-subtitle {
-  color: #b47cf6;
+  color: var(--r-island-label);
 }

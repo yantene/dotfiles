@@ -1,0 +1,133 @@
+# archflat: Arch Linux の配色に寄せたフラットなデスクトップテーマ
+#
+# このファイルだけを手で直し、`./build` で gen/ 以下を書き出す。
+# 各アプリの設定は gen/ のファイルを読み込むだけにして、色や寸法を直接書かない。
+#
+# 見た目の決まり
+#   - フラット。柄・グラデーション・影は使わず、面は単色で塗る
+#   - 角は小さく丸める (--radius-*)。輪郭線は細く、面の明暗差で島を分ける
+#   - 差し色は Arch の青 (#1793d1) の 1 色。フォーカス・選択・見出しはすべてこれで示す
+#   - 密度は 2 段階。常に出ているもの (バーの島) は細く小さく、
+#     たまに出るもの (通知・HUD などの窓) は余白を広く取る
+#   - 書体は等幅のサンセリフ。数字の桁が揃うので計器が揺れない
+
+# ─── 色 ──────────────────────────────────────────────────────────────
+# 下の [role] [series] [state] は、ここの名前を指す
+
+[color]
+desk       = "#1c1f24" # 机: 画面の地
+desk_grid  = "#262a31" # 机の一段明るい面
+night      = "#14161a" # 夜: バーの帯
+shadow     = "#0d0f12" # 最も暗い面
+panel      = "#24282f" # 島・窓の地
+panel_line = "#353b45" # 島・窓の輪郭、区切り線
+text       = "#e6e8eb" # 文字
+subtext    = "#a3abb8" # ラベル
+arch       = "#1793d1" # Arch の青
+arch_light = "#5cb6e4" # 青の淡い側
+white      = "#ffffff"
+teal       = "#2fb7a5"
+amber      = "#f0b429"
+red        = "#e5534b"
+slate      = "#6e7681" # 控えめな文字、無効
+
+# 役割
+[role]
+bg           = "desk"
+bg_grid      = "desk_grid"
+bar          = "night"
+bar_line     = "panel_line"
+island       = "panel"
+island_line  = "panel_line"
+island_text  = "text"
+island_label = "subtext"
+window       = "panel"
+window_line  = "panel_line"
+window_text  = "text"
+title        = "arch"       # 見出しの帯
+title_dither = "arch_light" # 見出しの淡い側 (今は使っていない)
+shadow       = "shadow"
+focus        = "arch"       # フォーカス・選択
+on_focus     = "white"      # フォーカスの上の文字
+hover        = "panel_line" # hover の面
+muted        = "slate"
+
+# 計器の系列
+[series]
+cpu      = "arch"
+memory   = "teal"
+net_down = "arch_light"
+net_up   = "amber"
+temp     = "text"
+
+# 状態
+[state]
+ok       = "teal"
+warning  = "amber"
+critical = "red"
+up       = "teal"
+down     = "red"
+
+# ─── 形 ──────────────────────────────────────────────────────────────
+
+[density.bar]
+line    = 1  # 輪郭の太さ
+shadow  = 0  # 影は使わない
+pad_x   = 4
+pad_y   = 2
+gap     = 6  # 島どうしの間。バーの縁から島までも同じだけ空ける
+height  = 40 # 島の高さ。18px の行の 2 段組みに上下 2px の余白
+radius  = 4
+
+[density.window]
+line    = 1
+shadow  = 0
+pad_x   = 14
+pad_y   = 12
+gap     = 12
+title_h = 28 # 見出しの高さ
+radius  = 6
+
+[space]
+xs = 2
+s  = 4
+m  = 8
+l  = 12
+xl = 16
+
+# ─── 書体 ────────────────────────────────────────────────────────────
+
+[font]
+small    = "JetBrainsMono Nerd Font" # ラベル、日付、相場
+body     = "JetBrainsMono Nerd Font" # 値、窓の本文
+coarse   = "JetBrainsMono Nerd Font" # 大きな数字
+fallback = ["Noto Sans CJK JP", "Symbols Nerd Font", "monospace"]
+
+[font.size]
+small   = 10
+body    = 12
+large   = 18 # 時計など
+display = 32 # HUD の大時計
+logo    = 26 # バーの左端の Arch ロゴ
+coarse  = 16
+coarse_large = 24
+
+# ─── ターミナル用の 16 色 (base16 互換。CLI に広げるときに使う) ───────
+
+[base16]
+base00 = "#14161a"
+base01 = "#1c1f24"
+base02 = "#24282f"
+base03 = "#353b45"
+base04 = "#6e7681"
+base05 = "#e6e8eb"
+base06 = "#f2f3f5"
+base07 = "#ffffff"
+base08 = "#e5534b"
+base09 = "#f08c4a"
+base0A = "#f0b429"
+base0B = "#2fb7a5"
+base0C = "#5cb6e4"
+base0D = "#1793d1"
+base0E = "#a48be0"
+base0F = "#b88a6b"
