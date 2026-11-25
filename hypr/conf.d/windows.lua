@@ -38,6 +38,15 @@ for _, title in ipairs(float_titles) do
   hl.window_rule({ match = { title = "^(" .. title .. ")$" }, float = true })
 end
 
+-- Bitwarden 拡張のポップアウト窓
+-- 拡張は決め打ちサイズの popup 窓を開くので、タイルされると枠と中身の形がずれる。
+-- PWA も同じ chrome-<id>-Default の class になるため、拡張 ID で絞る。
+hl.window_rule({
+  match = { class = "^(chrome-nngceckbapebfimnlniiiahkandclblb-Default)$" },
+  float = true,
+  center = true,
+})
+
 -- Center floating windows
 hl.window_rule({ match = { float = true, class = "^(Code)$" }, center = true })
 
