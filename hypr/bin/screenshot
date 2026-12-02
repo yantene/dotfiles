@@ -1,0 +1,66 @@
+#!/bin/bash
+# スクリーンショットを撮ってクリップボードにコピーする (ファイルには残さない)
+#
+# Usage: screenshot region|region-delayed|window|monitor
+
+set -uo pipefail
+
+notify_ok() {
+  notify-send "Screenshot" "$1"
+}
+
+fail() {
+  notify-send -u critical "Screenshot failed" "$1"
+  exit 1
+}
+
+# grim の引数を受け取って撮り、クリップボードに入れる
+capture() {
+  local tmp err
+  tmp=$(mktemp --tmpdir="${XDG_RUNTIME_DIR:-/tmp}" screenshot.XXXXXX.png) || fail "Cannot create a temporary file"
+  if ! err=$(grim "$@" "$tmp" 2>&1); then
+    rm -f "$tmp"
+    fail "grim: $err"
+  fi
+  if ! wl-copy --type image/png <"$tmp"; then
+    rm -f "$tmp"
+    fail "wl-copy failed"
+  fi
+  rm -f "$tmp"
+}
+
+case "${1:-}" in
+region)
+  # 範囲選択中に dropdown などのポップアップが閉じないよう、hyprpicker で画面を凍結しておく。
+  # 凍結を解くのは grim で撮り終えてから
+  hyprpicker -r -z &
+  freeze_pid=$!
+  trap 'kill "$freeze_pid" 2>/dev/null' EXIT
+  sleep 0.2
+  geometry=$(slurp) || exit 0 # Esc で取り消した
+  capture -g "$geometry"
+  notify_ok "Region captured"
+  ;;
+region-delayed)
+  geometry=$(slurp) || exit 0
+  sleep 5
+  capture -g "$geometry"
+  notify_ok "Region captured"
+  ;;
+window)
+  geometry=$(hyprctl activewindow -j | jq -er 'select(.at) | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"') ||
+    fail "No active window"
+  capture -g "$geometry"
+  notify_ok "Window captured"
+  ;;
+monitor)
+  output=$(hyprctl monitors -j | jq -er '.[] | select(.focused).name') ||
+    fail "No focused monitor"
+  capture -o "$output"
+  notify_ok "Monitor captured"
+  ;;
+*)
+  echo "Usage: screenshot region|region-delayed|window|monitor" >&2
+  exit 2
+  ;;
+esac

@@ -40,16 +40,12 @@ hl.bind("XF86NotificationCenter", hl.dsp.exec_cmd("swaync-client -t"), { descrip
 hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("swayosd-client --brightness raise"), { description = "Brightness up" })
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("swayosd-client --brightness lower"), { description = "Brightness down" })
 
--- Screenshot (grim + slurp)
-hl.bind("Print", hl.dsp.exec_cmd([[bash -c 'slurp | grim -g - - | wl-copy && notify-send "Screenshot" "Region captured"']]),
-  { description = "Screenshot region" })
-hl.bind("SHIFT + Print",
-  hl.dsp.exec_cmd([[bash -c 'hyprctl activewindow -j | jq -r "\"\\(.at[0]),\\(.at[1]) \\(.size[0])x\\(.size[1])\"" | grim -g - - | wl-copy && notify-send "Screenshot" "Window captured"']]),
-  { description = "Screenshot focused window" })
-hl.bind("CTRL + Print", hl.dsp.exec_cmd([[bash -c 'grim - | wl-copy && notify-send "Screenshot" "Screen captured"']]),
+-- Screenshot (copied to the clipboard only)
+hl.bind("Print", hl.dsp.exec_cmd(hypr_bin .. "/screenshot region"), { description = "Screenshot region (frozen)" })
+hl.bind("SHIFT + Print", hl.dsp.exec_cmd(hypr_bin .. "/screenshot window"), { description = "Screenshot focused window" })
+hl.bind("CTRL + Print", hl.dsp.exec_cmd(hypr_bin .. "/screenshot monitor"),
   { description = "Screenshot current monitor" })
-hl.bind("CTRL + SHIFT + Print",
-  hl.dsp.exec_cmd([[bash -c 'region=$(slurp) && sleep 5 && grim -g "$region" - | wl-copy && notify-send "Screenshot" "Region captured"']]),
+hl.bind("CTRL + SHIFT + Print", hl.dsp.exec_cmd(hypr_bin .. "/screenshot region-delayed"),
   { description = "Screenshot region (5s delay)" })
 
 -- Color picker
