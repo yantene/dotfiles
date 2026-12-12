@@ -20,7 +20,7 @@ window-decoration = false
 
 # tmux互換キーバインド (プレフィックス: Ctrl-t)
 # ペイン分割
-keybind = ctrl+t>s=new_split:down
+keybind = ctrl+t>-=new_split:down
 keybind = ctrl+t>v=new_split:right
 
 # ペイン移動 (hjkl)
