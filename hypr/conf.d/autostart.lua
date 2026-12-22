@@ -21,4 +21,8 @@ hl.on("hyprland.start", function()
 
   -- OSD (on-screen display)
   hl.exec_cmd("swayosd-server")
+
+  -- Apps (配置先の special workspace は conf.d/special.lua のルールで決める)
+  hl.exec_cmd("journalite --ozone-platform-hint=auto")
+  hl.exec_cmd("bitwarden-desktop")
 end)

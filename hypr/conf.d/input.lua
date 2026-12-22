@@ -19,7 +19,36 @@ hl.config({
 })
 
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
-hl.gesture({ fingers = 4, direction = "vertical", action = "special", workspace_name = "magic" })
+-- 4 本指の上下スワイプ: special workspace (conf.d/special.lua) を開け閉めする。
+-- 下へのスワイプで Super-U の special を開き、上へのスワイプで開いている special を (どのスロットでも) 閉じる。
+-- 既に開いている / 閉じているときは何もしない (toggle にすると逆の動きになってしまうため)。
+local function special_name(workspace)
+  return workspace and workspace.name:gsub("^special:", "")
+end
+
+local function open_special(name)
+  return function(ev)
+    if ev and ev.cancelled then
+      return
+    end
+    if special_name(hl.get_active_special_workspace()) ~= name then
+      hl.dispatch(hl.dsp.workspace.toggle_special(name))
+    end
+  end
+end
+
+local function close_special(ev)
+  if ev and ev.cancelled then
+    return
+  end
+  local name = special_name(hl.get_active_special_workspace())
+  if name then
+    hl.dispatch(hl.dsp.workspace.toggle_special(name))
+  end
+end
+
+hl.gesture({ fingers = 4, direction = "down", action = open_special("u") })
+hl.gesture({ fingers = 4, direction = "up", action = close_special })
 
 -- 4 本指の左右スワイプ: 戻る / 進む。
 -- マウスのサイドボタン (275 = 戻る, 276 = 進む) を送る。ブラウザやファイラは履歴の移動として扱い、

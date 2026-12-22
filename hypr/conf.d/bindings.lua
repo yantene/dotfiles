@@ -70,8 +70,9 @@ for _, d in ipairs(directions) do
     { description = "Resize " .. d.name .. " (fine)" })
 end
 
--- Switch to / move window to workspaces 1-14
-local workspace_keys = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "U", "I", "O", "P" }
+-- Switch to / move window to workspaces 1-10
+-- (U / I / O / P は special workspace のスロット。conf.d/special.lua を参照)
+local workspace_keys = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0" }
 
 for i, key in ipairs(workspace_keys) do
   hl.bind(mainMod .. " + " .. key, hl.dsp.focus({ workspace = i }),
@@ -84,10 +85,6 @@ end
 hl.bind(mainMod .. " + Z", hl.dsp.focus({ workspace = "e-1" }), { description = "Previous workspace" })
 hl.bind(mainMod .. " + C", hl.dsp.focus({ workspace = "e+1" }), { description = "Next workspace" })
 hl.bind(mainMod .. " + TAB", hl.dsp.focus({ workspace = "previous" }), { description = "Switch to previous workspace" })
-
--- Special workspace (scratchpad)
-hl.bind(mainMod .. " + S", hl.dsp.workspace.toggle_special("magic"), { description = "Toggle scratchpad" })
-hl.bind(mainMod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" }), { description = "Move to scratchpad" })
 
 -- Mouse bindings
 hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }), { description = "Next workspace (scroll)" })
