@@ -90,7 +90,8 @@ function createMonitorGroups() {
       .map((m) => ({
         name: m.name,
         workspaces: hypr.workspaces
-          .filter((ws) => ws.monitor?.name === m.name)
+          // special workspace (Super-U/I/O/P のスロットや magic) は番号を持たないので並べない
+          .filter((ws) => ws.monitor?.name === m.name && !ws.name.startsWith("special:"))
           .map((ws) => ws.id)
           .sort((a, b) => a - b),
         shown: m.activeWorkspace?.id ?? -1,
